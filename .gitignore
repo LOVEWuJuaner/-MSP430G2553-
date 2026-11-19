@@ -1,0 +1,21 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# CCS / 固件构建产物
+build/
+*.out
+*.map
+*.lst
+*.obj
+
+# 本地工作数据
+.workbuddy/
+
+# Windows / 编辑器
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
