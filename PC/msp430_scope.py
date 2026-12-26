@@ -101,10 +101,11 @@ class ScopeApp:
         self.crc_errors = 0
         self.waveform = Waveform()
         self.settings = {key: [m.period_ms, m.threshold] for key, m in p.MODES.items()}
-        self.edit_mode = "slow"
+        self.edit_mode = "continuous"
 
         self.port = tk.StringVar()
-        self.mode = tk.StringVar(value=p.MODES["slow"].name)
+        self.mode = tk.StringVar(value=p.MODES[self.edit_mode].name)
+        self.period_label = tk.StringVar()
         self.period = tk.StringVar()
         self.threshold = tk.StringVar()
         self.manual_zoom = tk.BooleanVar(value=False)
@@ -149,7 +150,7 @@ class ScopeApp:
         header = tk.Frame(root, bg=BG)
         header.pack(fill="x", padx=20, pady=(15, 10))
         self._label(header, "MSP430 示波器", 20, bold=True, bg=BG).pack(side="left")
-        self._label(header, "9600 8N1  ·  V1.3.1", 11, MUTED, bg=BG, font=MONO).pack(side="left", padx=18)
+        self._label(header, "9600 8N1  ·  V1.3.2", 11, MUTED, bg=BG, font=MONO).pack(side="left", padx=18)
         self._label(header, self.link_label, 11, GREEN, bg=BG).pack(side="right")
 
         footer = tk.Frame(root, bg=BG)
@@ -212,7 +213,7 @@ class ScopeApp:
         parameters = tk.Frame(controls, bg=PANEL)
         parameters.pack(fill="x")
         parameters.columnconfigure(0, weight=1)
-        self.period_row, self.period_entry = self._field(parameters, "采样间隔 (ms)", self.period)
+        self.period_row, self.period_entry = self._field(parameters, self.period_label, self.period)
         self.threshold_row, self.threshold_entry = self._field(parameters, "触发阈值 (码)", self.threshold)
         self._label(controls, self.range_label, 9, MUTED, wraplength=245).pack(anchor="w", pady=(3, 7))
 
@@ -274,6 +275,7 @@ class ScopeApp:
         self.period.set(self.settings[self.edit_mode][0])
         self.threshold.set(self.settings[self.edit_mode][1])
         mode = p.MODES[self.edit_mode]
+        self.period_label.set("电压间隔 (ms)" if self.edit_mode == "continuous" else "采样间隔 (ms)")
         if mode.minimum:
             self.period_row.grid(row=0, column=0, sticky="ew", pady=3)
         else:
@@ -288,7 +290,9 @@ class ScopeApp:
             detail = "按一次开始，采一帧后自动待机。"
         else:
             detail = f"周期 {mode.minimum}～{mode.maximum} ms"
-            if mode.threshold:
+            if self.edit_mode == "continuous":
+                detail += "\n温度每 64 个电压点读一次"
+            elif mode.threshold:
                 detail += f" · 阈值 1～{mode.threshold_max} 码"
                 detail += "\n温度 128 码 = 1 °C" if self.edit_mode == "temperature" else "\n电压 62 码约为 0.217 V"
         self.range_label.set(detail)
@@ -364,7 +368,7 @@ class ScopeApp:
             return
         mode = self.edit_mode
         voltage, temperature = self.voltage_on.get(), self.temperature_on.get()
-        if (mode in ("fast", "voltage") and not voltage) or (mode == "temperature" and not temperature):
+        if (mode in ("continuous", "voltage") and not voltage) or (mode == "temperature" and not temperature):
             self._notify("请勾选该模式需要的采样通道。", True)
             return
         try:
@@ -470,7 +474,7 @@ class ScopeApp:
         history = self.waveform.current
         if history.latest is None:
             message = "等待数据"
-        elif self.edit_mode == "fast":
+        elif self.edit_mode == "continuous":
             message = f"64 点/块 · 序号 {history.sequence} · 缺块 {history.dropped}"
         elif self.edit_mode in ("voltage", "temperature"):
             message = f"160 点/事件 · 触发位置以绿色标记"

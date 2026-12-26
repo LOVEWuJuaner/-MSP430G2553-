@@ -78,14 +78,13 @@ class ScopeCanvas(tk.Canvas):
 
     def _mode_span(self, history):
         mode = self.waveform.selected_mode
-        step = (history.period_ms or 50) / 1000
-        if mode == "fast":
-            return step * 64 * 4
-        if mode in ("temperature", "voltage"):
-            return step * 160 * 1.08
         if mode == "single":
             return 6.0
-        return max(5.0, 8 * step)
+        if mode == "continuous":
+            step = (history.period_ms or 3) / 1000
+            return step * 64 * 4
+        step = (history.period_ms or (0.1 if mode == "voltage" else 50)) / 1000
+        return step * 160 * 1.08
 
     def _extent(self, span):
         history = self.waveform.current
@@ -205,7 +204,7 @@ class ScopeCanvas(tk.Canvas):
         middle = (bottom + top - gap) / 2
         self.panes = {"voltage": (top, middle), "temperature": (middle + gap, bottom)}
         self._pane(left, right, *self.panes["voltage"], "voltage", "CH1 电压", "V", voltage, YELLOW, triggers, (0, 5))
-        temperature_title = "CH2 温度 · 每块 1 点" if self.current_mode == "fast" else "CH2 温度"
+        temperature_title = "CH2 温度 · 每块 1 点" if self.current_mode == "continuous" else "CH2 温度"
         self._pane(left, right, *self.panes["temperature"], "temperature", temperature_title, "°C", temperature, CYAN, triggers, (180, 20))
 
         if extent:

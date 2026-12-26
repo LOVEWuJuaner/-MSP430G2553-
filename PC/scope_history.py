@@ -75,12 +75,11 @@ class History:
 class Waveform:
     def __init__(self):
         self.histories = {mode: History() for mode in MODES}
-        self.selected_mode = "slow"
+        self.selected_mode = "continuous"
         self.active_mode = None
         self.period_ms = None
         self.segment = 0
         self.spot_clock = None
-        self.spot_session = None
         self.fast_clock = None
         self.dirty = True
 
@@ -95,7 +94,7 @@ class Waveform:
     def new_connection(self):
         self.active_mode = None
         self.period_ms = None
-        self.spot_clock = self.spot_session = self.fast_clock = None
+        self.spot_clock = self.fast_clock = None
         self.segment += 1
         self.dirty = True
 
@@ -103,7 +102,6 @@ class Waveform:
         self.active_mode, self.period_ms = mode, period_ms
         self.histories[mode].period_ms = period_ms
         self.fast_clock = None
-        self.spot_session = None
         self.segment += 1
         self.dirty = True
 
@@ -115,7 +113,6 @@ class Waveform:
             delta = (raw - previous_raw) & 0xFFFFFFFF
             if delta >= 0x80000000:
                 stamp = received - frame_length / UART_BYTES_PER_SECOND
-                self.spot_session = None
                 self.segment += 1
             else:
                 stamp = previous_time + delta / 1000
@@ -126,19 +123,17 @@ class Waveform:
         received = time.time() if received is None else received
         kind = frame[1]
         if kind == DATA:
-            mode = self.active_mode if self.active_mode in ("single", "slow") else "slow"
-            history = self.histories[mode]
+            if self.active_mode != "single":
+                return False
+            history = self.histories["single"]
             raw_ms, adc, temp = spot_values(frame)
             stamp = self._spot_time(raw_ms, received, len(frame))
-            if self.spot_session is not None and self.period_ms and stamp - self.spot_session > 3 * self.period_ms / 1000:
-                self.segment += 1
-            self.spot_session = stamp
             history.last_time = raw_ms
             history.extend("voltage", [(stamp, adc_to_volts(adc), self.segment)])
             history.extend("temperature", [(stamp, temp, self.segment)])
         elif kind in (FAST, TRIGGER):
             channel, index, points, aux = wave_values(frame)
-            mode = "fast" if kind == FAST else channel
+            mode = "continuous" if kind == FAST else channel
             if self.active_mode != mode or not self.period_ms:
                 # 未发送并确认采样周期时，波形帧本身无法还原时轴。
                 return False

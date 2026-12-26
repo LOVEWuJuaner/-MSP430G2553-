@@ -1,4 +1,4 @@
-"""MSP430 V1.3.1 组帧、解帧和采样参数。"""
+"""MSP430 V1.3.2 组帧、解帧和采样参数。"""
 from binascii import crc_hqx
 from dataclasses import dataclass
 from decimal import Decimal
@@ -30,8 +30,7 @@ class Mode:
 
 MODES = {
     "single": Mode("单点采样", b"\x01\x00", ""),
-    "slow": Mode("慢速连续", b"\x02\x00", "50", "20", "60000"),
-    "fast": Mode("快速连续", b"\x02\x01", "3", "3", "50"),
+    "continuous": Mode("连续采样", b"\x02\x01", "3", "3", "50"),
     "voltage": Mode("电压条件", b"\x03\x00", "0.10", "0.05", "10", "62", 1023),
     "temperature": Mode("温度条件", b"\x03\x01", "50", "20", "1000", "128", 65535),
 }
